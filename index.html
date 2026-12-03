@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ryan Arcade</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: radial-gradient(circle at 20% 20%, #2b1055, #0b0b1e 60%);
+    color: #fff;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  canvas#bg { position: fixed; inset: 0; z-index: 0; }
+  header { position: relative; z-index: 1; text-align: center; padding: 70px 20px 30px; }
+  h1 {
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    background: linear-gradient(90deg, #ff6ec7, #7873f5, #4adede);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: glow 4s ease-in-out infinite alternate;
+  }
+  @keyframes glow { from { filter: drop-shadow(0 0 6px #ff6ec7); } to { filter: drop-shadow(0 0 22px #4adede); } }
+  header p { margin-top: 12px; opacity: .8; }
+  .grid {
+    position: relative; z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 28px;
+    max-width: 1000px;
+    margin: 40px auto;
+    padding: 0 20px;
+  }
+  .card {
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.18);
+    backdrop-filter: blur(12px);
+    border-radius: 20px;
+    padding: 30px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform .25s ease, box-shadow .25s ease;
+    animation: float 5s ease-in-out infinite;
+  }
+  .card:nth-child(2) { animation-delay: .8s; }
+  .card:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes float { 0%,100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+  .card:hover { transform: scale(1.07) rotate(-1deg); box-shadow: 0 0 35px rgba(120,115,245,.7); }
+  .card .emoji { font-size: 3.2rem; }
+  .card h2 { margin: 12px 0 6px; }
+  .card p { font-size: .9rem; opacity: .75; }
+  #game {
+    position: relative; z-index: 1;
+    max-width: 700px; margin: 20px auto 80px; padding: 0 20px; text-align: center;
+  }
+  #arena {
+    position: relative; height: 340px;
+    background: rgba(0,0,0,.35);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 20px; overflow: hidden;
+  }
+  .target {
+    position: absolute; width: 56px; height: 56px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fff, #ff6ec7 40%, #7873f5);
+    box-shadow: 0 0 20px #ff6ec7; cursor: pointer;
+    animation: pop .25s ease-out;
+  }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  button {
+    margin-top: 16px; padding: 12px 28px; border: none; border-radius: 30px;
+    font-size: 1rem; color: #fff; cursor: pointer;
+    background: linear-gradient(90deg, #ff6ec7, #7873f5);
+    transition: transform .2s, box-shadow .2s;
+  }
+  button:hover { transform: scale(1.08); box-shadow: 0 0 20px #7873f5; }
+  #hud { margin: 12px 0; font-size: 1.2rem; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<header>
+  <h1>Ryan Arcade</h1>
+  <p>Touche, vise, joue. Le site qui bouge avec toi.</p>
+</header>
+
+<section class="grid">
+  <div class="card" onclick="startGame('Vise vite')"><div class="emoji">🎯</div><h2>Vise vite</h2><p>Clique les orbes avant qu'ils disparaissent.</p></div>
+  <div class="card" onclick="startGame('Pluie d\'orbes')"><div class="emoji">🌌</div><h2>Pluie d'orbes</h2><p>Un mode plus calme, plus artistique.</p></div>
+  <div class="card" onclick="startGame('Défi éclair')"><div class="emoji">⚡</div><h2>Défi éclair</h2><p>Trente secondes, un maximum de points.</p></div>
+</section>
+
+<section id="game">
+  <h2 id="title">Choisis un jeu</h2>
+  <div id="hud">Score : <span id="score">0</span> · Temps : <span id="time">30</span>s</div>
+  <div id="arena"></div>
+  <button onclick="startGame(currentMode)">Rejouer</button>
+</section>
+
+<script>
+// Fond de particules qui suivent la souris et le doigt
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let w, h, particles = [], mouse = { x: -999, y: -999 };
+function resize() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+addEventListener('resize', resize); resize();
+for (let i = 0; i < 90; i++) particles.push({ x: Math.random()*w, y: Math.random()*h, vx: (Math.random()-.5)*.5, vy: (Math.random()-.5)*.5, r: Math.random()*2+1 });
+function move(e) { const p = e.touches ? e.touches[0] : e; mouse.x = p.clientX; mouse.y = p.clientY; }
+addEventListener('mousemove', move); addEventListener('touchmove', move);
+function draw() {
+  ctx.clearRect(0, 0, w, h);
+  for (const p of particles) {
+    const dx = p.x - mouse.x, dy = p.y - mouse.y, d = Math.hypot(dx, dy);
+    if (d < 120) { p.x += dx/d*2; p.y += dy/d*2; }
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0 || p.x > w) p.vx *= -1;
+    if (p.y < 0 || p.y > h) p.vy *= -1;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7);
+    ctx.fillStyle = 'rgba(160,150,255,.8)'; ctx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+// Mini-jeu
+let score = 0, time = 30, timer, spawner, currentMode = 'Vise vite';
+const arena = document.getElementById('arena');
+function startGame(mode) {
+  currentMode = mode;
+  clearInterval(timer); clearInterval(spawner);
+  arena.innerHTML = ''; score = 0; time = 30;
+  document.getElementById('title').textContent = mode;
+  document.getElementById('score').textContent = score;
+  document.getElementById('time').textContent = time;
+  const speed = mode === 'Défi éclair' ? 450 : mode === 'Pluie d\'orbes' ? 1100 : 750;
+  spawner = setInterval(spawn, speed);
+  timer = setInterval(() => {
+    time--; document.getElementById('time').textContent = time;
+    if (time <= 0) { clearInterval(timer); clearInterval(spawner); arena.innerHTML = '<h2 style="padding-top:130px">Fini ! Score : ' + score + '</h2>'; }
+  }, 1000);
+  document.getElementById('game').scrollIntoView({ behavior: 'smooth' });
+}
+function spawn() {
+  const t = document.createElement('div');
+  t.className = 'target';
+  t.style.left = Math.random() * (arena.clientWidth - 56) + 'px';
+  t.style.top = Math.random() * (arena.clientHeight - 56) + 'px';
+  t.onclick = () => { score++; document.getElementById('score').textContent = score; t.remove(); };
+  arena.appendChild(t);
+  setTimeout(() => t.remove(), 1400);
+}
+</script>
+</body>
+</html>
